@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 const db = require("./db");
@@ -29,13 +30,11 @@ console.log("☁️ CLOUDINARY CONFIGURADO:", {
 // CONFIGURAÇÃO DO MULTER
 // ==========================================
 
-// As imagens ficam temporariamente na memória.
-// Depois são enviadas para o Cloudinary.
 const upload = multer({
   storage: multer.memoryStorage(),
 
   limits: {
-    fileSize: 10 * 1024 * 1024, // 10 MB por imagem
+    fileSize: 10 * 1024 * 1024,
   },
 
   fileFilter: (req, file, cb) => {
@@ -156,30 +155,41 @@ app.get("/teste-banco", async (req, res) => {
 });
 
 // ==========================================
-// LISTAR IMÓVEIS (COM PAGINAÇÃO)
+// LISTAR IMÓVEIS (PAGINAÇÃO + BUSCA POR NOME)
 // ==========================================
 
 app.get("/imoveis", async (req, res) => {
   try {
     const pagina = Math.max(parseInt(req.query.pagina) || 1, 1);
+
     const limite = Math.min(
       Math.max(parseInt(req.query.limite) || 6, 1),
       24
     );
+
+    const busca = (req.query.busca || "").trim();
     const offset = (pagina - 1) * limite;
 
-    // Total de imóveis (para calcular o número de páginas)
+    // Filtro pelo título do imóvel
+    const where = busca ? "WHERE titulo LIKE ?" : "";
+    const parametros = busca ? [`%${busca}%`] : [];
+
+    // Total de imóveis encontrados
     const [[{ total }]] = await db.query(
-      "SELECT COUNT(*) AS total FROM imoveis"
+      `SELECT COUNT(*) AS total FROM imoveis ${where}`,
+      parametros
     );
 
-    // Apenas os imóveis da página atual
+    // Busca somente os imóveis da página atual
     const [imoveis] = await db.query(
-      "SELECT * FROM imoveis ORDER BY id DESC LIMIT ? OFFSET ?",
-      [limite, offset]
+      `SELECT * FROM imoveis
+       ${where}
+       ORDER BY id DESC
+       LIMIT ? OFFSET ?`,
+      [...parametros, limite, offset]
     );
 
-    // Imagens de todos os imóveis da página em UMA consulta
+    // Busca as imagens dos imóveis encontrados
     if (imoveis.length > 0) {
       const ids = imoveis.map((imovel) => imovel.id);
 
@@ -206,7 +216,7 @@ app.get("/imoveis", async (req, res) => {
     });
 
   } catch (error) {
-    console.error(error);
+    console.error("Erro ao buscar imóveis:", error);
 
     res.status(500).json({
       erro: "Não foi possível buscar os imóveis.",
