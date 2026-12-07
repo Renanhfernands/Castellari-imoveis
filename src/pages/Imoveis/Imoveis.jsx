@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import "./Imoveis.css";
-import { buscarImoveis } from "../../services/api";
+import { buscarImoveisPaginado } from "../../services/api";
 import ImovelCard from "../../components/menu/ImovelCard/ImovelCard";
+import Paginacao from "../../components/Paginacao/Paginacao";
+
+const POR_PAGINA = 6;
 
 function Imoveis() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paginaAtual = Math.max(Number(searchParams.get("pagina")) || 1, 1);
+
   const [imoveis, setImoveis] = useState([]);
+  const [totalPaginas, setTotalPaginas] = useState(1);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
@@ -16,9 +23,24 @@ function Imoveis() {
         setCarregando(true);
         setErro(false);
 
-        const dados = await buscarImoveis();
+        const resposta = await buscarImoveisPaginado(
+          paginaAtual,
+          POR_PAGINA
+        );
 
-        setImoveis(dados);
+        if (Array.isArray(resposta)) {
+          // Backend antigo (devolve tudo): pagina aqui no front
+          const inicio = (paginaAtual - 1) * POR_PAGINA;
+
+          setImoveis(resposta.slice(inicio, inicio + POR_PAGINA));
+          setTotalPaginas(
+            Math.max(Math.ceil(resposta.length / POR_PAGINA), 1)
+          );
+        } else {
+          // Backend paginado
+          setImoveis(Array.isArray(resposta.data) ? resposta.data : []);
+          setTotalPaginas(resposta.totalPaginas || 1);
+        }
       } catch (error) {
         console.error("Erro ao buscar imóveis:", error);
         setErro(true);
@@ -28,7 +50,12 @@ function Imoveis() {
     }
 
     carregarImoveis();
-  }, []);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [paginaAtual]);
+
+  function mudarPagina(novaPagina) {
+    setSearchParams({ pagina: novaPagina });
+  }
 
   function fecharMenu() {
     setMenuAberto(false);
@@ -239,6 +266,14 @@ function Imoveis() {
                 imovel={imovel}
               />
             ))}
+
+          {!carregando && !erro && (
+            <Paginacao
+              paginaAtual={paginaAtual}
+              totalPaginas={totalPaginas}
+              onChange={mudarPagina}
+            />
+          )}
 
         </section>
 

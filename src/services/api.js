@@ -1,10 +1,11 @@
 const API_URL = "https://castellari-imoveis.onrender.com";
 
 // ==========================================
-// LISTAR IMÓVEIS (COM PAGINAÇÃO)
+// LISTAR IMÓVEIS (PAGINADO) - usado em /imoveis
+// Retorna { data, total, pagina, totalPaginas }
 // ==========================================
 
-export async function buscarImoveis(pagina = 1, limite = 6) {
+export async function buscarImoveisPaginado(pagina = 1, limite = 6) {
   const resposta = await fetch(
     `${API_URL}/imoveis?pagina=${pagina}&limite=${limite}`
   );
@@ -14,6 +15,17 @@ export async function buscarImoveis(pagina = 1, limite = 6) {
   }
 
   return resposta.json();
+}
+
+// ==========================================
+// LISTAR IMÓVEIS (ARRAY SIMPLES)
+// Para telas antigas (home, admin) que esperam só a lista
+// ==========================================
+
+export async function buscarImoveis(limite = 24) {
+  const resposta = await buscarImoveisPaginado(1, limite);
+
+  return Array.isArray(resposta) ? resposta : resposta.data;
 }
 
 // ==========================================

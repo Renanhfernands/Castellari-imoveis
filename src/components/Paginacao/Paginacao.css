@@ -1,0 +1,40 @@
+.paginacao {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin: 48px 0 8px;
+  flex-wrap: wrap;
+}
+
+.paginacao button {
+  min-width: 42px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #c9a45f;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.paginacao button:hover:not(:disabled) {
+  background: rgba(201, 164, 95, 0.15);
+}
+
+.paginacao button.ativa {
+  background: #c9a45f;
+  color: #000;
+}
+
+.paginacao button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.paginacao-reticencias {
+  padding: 0 4px;
+  opacity: 0.6;
+}
