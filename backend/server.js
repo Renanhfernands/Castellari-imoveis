@@ -156,28 +156,54 @@ app.get("/teste-banco", async (req, res) => {
 });
 
 // ==========================================
-// LISTAR IMÓVEIS
+// LISTAR IMÓVEIS (COM PAGINAÇÃO)
 // ==========================================
 
 app.get("/imoveis", async (req, res) => {
   try {
-    const [imoveis] = await db.query(
-      "SELECT * FROM imoveis ORDER BY id DESC"
+    const pagina = Math.max(parseInt(req.query.pagina) || 1, 1);
+    const limite = Math.min(
+      Math.max(parseInt(req.query.limite) || 6, 1),
+      24
+    );
+    const offset = (pagina - 1) * limite;
+
+    // Total de imóveis (para calcular o número de páginas)
+    const [[{ total }]] = await db.query(
+      "SELECT COUNT(*) AS total FROM imoveis"
     );
 
-    for (const imovel of imoveis) {
+    // Apenas os imóveis da página atual
+    const [imoveis] = await db.query(
+      "SELECT * FROM imoveis ORDER BY id DESC LIMIT ? OFFSET ?",
+      [limite, offset]
+    );
+
+    // Imagens de todos os imóveis da página em UMA consulta
+    if (imoveis.length > 0) {
+      const ids = imoveis.map((imovel) => imovel.id);
+
       const [imagens] = await db.query(
-        `SELECT id, url, ordem
+        `SELECT id, imovel_id, url, ordem
          FROM imovel_imagens
-         WHERE imovel_id = ?
+         WHERE imovel_id IN (?)
          ORDER BY ordem ASC`,
-        [imovel.id]
+        [ids]
       );
 
-      imovel.imagens = imagens;
+      for (const imovel of imoveis) {
+        imovel.imagens = imagens
+          .filter((imagem) => imagem.imovel_id === imovel.id)
+          .map(({ id, url, ordem }) => ({ id, url, ordem }));
+      }
     }
 
-    res.json(imoveis);
+    res.json({
+      data: imoveis,
+      total,
+      pagina,
+      totalPaginas: Math.max(Math.ceil(total / limite), 1),
+    });
 
   } catch (error) {
     console.error(error);
